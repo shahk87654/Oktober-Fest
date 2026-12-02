@@ -44,6 +44,42 @@ describe("recommendSize", () => {
     expect(result.betweenSizes).toBeNull();
   });
 
+  it("does not widen chart ranges using generic stretch allowances", () => {
+    const result = recommendSize(profile({ waist: 70.5 }), chart);
+    expect(result.recommendedSize).toBe("M");
+  });
+
+  it("keeps quick-estimate results at low confidence", () => {
+    const result = recommendSize({ ...profile({ waist: 65 }), mode: "quick" }, chart);
+    expect(result.recommendedSize).toBe("S");
+    expect(result.confidence).toBe("Low");
+  });
+
+  it("raises exact-measurement confidence when several measures fit one chart row", () => {
+    const result = recommendSize(profile({
+      bust: 94,
+      underbust: 84,
+      waist: 76,
+      hip: 102,
+      back_length: 41,
+      shoulder: 38,
+    }), WOMEN_DIRNDL_DEFAULT);
+    expect(result.recommendedSize).toBe("40");
+    expect(result.confidence).toBe("High");
+  });
+
+  it("keeps confidence low when exact measures do not fit one chart row", () => {
+    const result = recommendSize(profile({
+      bust: 94,
+      underbust: 84,
+      waist: 140,
+      hip: 160,
+      back_length: 41,
+      shoulder: 38,
+    }), WOMEN_DIRNDL_DEFAULT);
+    expect(result.confidence).toBe("Low");
+  });
+
   it("scores on measurements provided and tolerates missing optional values", () => {
     const result = recommendSize(profile({ bust: 95 }), chart);
     expect(result.recommendedSize).toBe("M");

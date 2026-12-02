@@ -94,13 +94,7 @@ export function recommendSize(
       const value = profile.measurements[measurement];
       const range = row.body_ranges[measurement];
       if (value === undefined || !range) continue;
-      const fitEase = fit === "relaxed" ? 2 : fit === "fitted" ? -1 : 0;
-      const stretchEase = row.stretch === "high" ? 2 : row.stretch === "low" ? 1 : 0;
-      const adjustedRange = {
-        min: range.min - fitEase - stretchEase,
-        max: range.max + fitEase + stretchEase,
-      };
-      const deviation = distanceInRange(value, adjustedRange.min, adjustedRange.max);
+      const deviation = distanceInRange(value, range.min, range.max);
       weightedScore += deviation * weight;
       weightTotal += weight;
     }
@@ -140,11 +134,26 @@ export function recommendSize(
   const betweenSizes = isBetween && runnerUp
     ? recommendedRow === top.row ? runnerUp.row.size : top.row.size
     : null;
-  const totalMeasured = Object.keys(profile.measurements).length;
+  const relevantMeasurements = Object.keys(weights).filter(
+    (measurement) =>
+      profile.measurements[measurement] !== undefined &&
+      chart.sizes.some((row) => row.body_ranges[measurement]),
+  );
+  const totalMeasured = relevantMeasurements.length;
+  const chartMeasurementCount = Object.keys(weights).filter(
+    (measurement) => chart.sizes.some((row) => row.body_ranges[measurement]),
+  ).length;
+  const highConfidenceThreshold = Math.max(3, Math.min(5, chartMeasurementCount));
+  const mediumConfidenceThreshold = Math.min(3, chartMeasurementCount);
+  const fitsRecommendedRow = relevantMeasurements.every((measurement) => {
+    const value = profile.measurements[measurement];
+    const range = recommendedRow.body_ranges[measurement];
+    return value !== undefined && range !== undefined && value >= range.min && value <= range.max;
+  });
   const validationIssues = Object.keys(validateMeasurements(profile.measurements, profile.gender)).length;
   let confidence: Confidence = "Low";
-  if (profile.mode === "exact" && totalMeasured >= 7 && gap >= 0.12 && !validationIssues) confidence = "High";
-  else if ((profile.mode === "exact" && totalMeasured >= 5) || gap >= 0.15) confidence = "Medium";
+  if (profile.mode === "exact" && totalMeasured >= highConfidenceThreshold && gap >= 0.12 && fitsRecommendedRow && !validationIssues) confidence = "High";
+  else if (profile.mode === "exact" && totalMeasured >= mediumConfidenceThreshold && fitsRecommendedRow && !validationIssues) confidence = "Medium";
 
   const recommendedSize = recommendedRow.size;
   const fitNote =

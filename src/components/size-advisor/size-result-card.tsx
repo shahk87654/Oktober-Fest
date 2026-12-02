@@ -29,7 +29,14 @@ export function SizeResultCard({
       {result.fixedBodiceWarning && <p className="advisor-warning">{result.fixedBodiceWarning}</p>}
       {result.variantMappingWarning && <p className="advisor-warning">{result.variantMappingWarning}</p>}
       <p>{result.explanation}</p>
-      <button type="button" className="advisor-primary-button" onClick={onSelect} disabled={Boolean(result.variantMappingWarning)}>Select size {result.recommendedSize}</button>
+      <button
+        type="button"
+        className="advisor-primary-button"
+        onClick={onSelect}
+        disabled={Boolean(result.variantMappingWarning) || result.recommendedSize === "—"}
+      >
+        {result.recommendedSize === "—" ? "No size match" : `Select size ${result.recommendedSize}`}
+      </button>
     </section>
   );
 }

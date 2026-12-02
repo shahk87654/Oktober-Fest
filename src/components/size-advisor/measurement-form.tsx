@@ -25,7 +25,7 @@ const optionalNumber = (min: number, max: number) => z.preprocess(
 const measureSchema = z.object({
   gender: z.enum(["women", "men"]),
   height: z.preprocess((value) => value === "" ? undefined : value, z.coerce.number().min(40).max(220)),
-  weight: optionalNumber(30, 550),
+  weight: optionalNumber(30, 551),
   age_range: z.string().optional(),
   bust: optionalNumber(15, 180),
   underbust: optionalNumber(15, 170),
@@ -138,14 +138,21 @@ function exactSteps(gender: Gender, productType: string): Step[] {
   return steps;
 }
 
-function quickSteps(gender: Gender): Step[] {
+function quickSteps(gender: Gender, productType: string): Step[] {
   const steps: Step[] = [
     measureStep(["height"]),
     { title: "Your weight", subtitle: "Only used for an approximate fit estimate.", kind: "measure", fields: ["weight"] },
   ];
-  if (gender === "women") {
-    steps.push(measureStep(["bust"], "Measure around the fullest point, keeping the tape level."));
-  }
+  const type = productType.toLowerCase();
+  const keyMeasurement: NumericField = gender === "women"
+    ? "bust"
+    : /shirt|janker|jacket/.test(type) ? "chest" : "waist";
+  const keyMeasurementSubtitle = keyMeasurement === "bust"
+    ? "Measure around the fullest point, keeping the tape level."
+    : keyMeasurement === "chest"
+      ? "Measure around the fullest part of your chest."
+      : "Measure around your natural waist or where the waistband sits.";
+  steps.push(measureStep([keyMeasurement], keyMeasurementSubtitle));
   steps.push(
     { title: "Your age range", subtitle: "A broad range is enough; we don’t need your exact age.", kind: "age", fields: [] },
     { title: "Your silhouette", subtitle: "Choose the shape that feels most like you.", kind: "shape", fields: [] },
@@ -173,7 +180,7 @@ export function MeasurementForm({
   const savedProfile = useSizeProfileStore((state) => state.profile);
   const setUnit = useSizeProfileStore((state) => state.setUnit);
   const activeProfile = savedProfile?.gender === gender ? savedProfile : null;
-  const steps = useMemo(() => mode === "quick" ? quickSteps(gender) : exactSteps(gender, productType), [mode, gender, productType]);
+  const steps = useMemo(() => mode === "quick" ? quickSteps(gender, productType) : exactSteps(gender, productType), [mode, gender, productType]);
   const currentStep = steps[stepIndex];
   const { register, handleSubmit, control, getValues, setValue, trigger, setError, formState: { errors } } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(measureSchema),
@@ -233,6 +240,21 @@ export function MeasurementForm({
       });
       if (missing) {
         setError(missing, { type: "required", message: "Add this measurement to continue." });
+        return;
+      }
+      const outOfRange = currentStep.fields.find((field) => {
+        const value = getValues(field);
+        if (typeof value !== "number" || !Number.isFinite(value)) return false;
+        const definition = field === "weight"
+          ? { min: 30, max: 250 }
+          : definitions[field as Exclude<NumericField, "weight">];
+        const metricValue = unit === "imperial"
+          ? value * (field === "weight" ? 0.453592 : 2.54)
+          : value;
+        return metricValue < definition.min || metricValue > definition.max;
+      });
+      if (outOfRange) {
+        setError(outOfRange, { type: "validate", message: "This value is outside the expected range. Check the units and re-measure." });
         return;
       }
       const valid = await trigger(currentStep.fields as FieldPath<FormInput>[]);
@@ -324,8 +346,8 @@ export function MeasurementForm({
                 ? { title: "Weight", hint: "Used only for a quick estimate.", min: 30, max: 250 }
                 : definitions[field as Exclude<NumericField, "weight">];
               const unitFactor = unit === "metric" ? 1 : field === "weight" ? 2.20462 : 1 / 2.54;
-              const min = Math.round(definition.min * unitFactor);
-              const max = Math.round(definition.max * unitFactor);
+              const min = Math.ceil(definition.min * unitFactor);
+              const max = Math.floor(definition.max * unitFactor);
               const numberValue = values[field];
               const defaultValue = Math.round((min + max) / 2);
               const activeValue = typeof numberValue === "number" && Number.isFinite(numberValue) ? numberValue : defaultValue;
@@ -419,16 +441,18 @@ export function MeasurementForm({
           <div className="fit-wizard-extras">
             {currentStep.fields.map((field) => {
               if (field === "weight") {
+                const minWeight = unit === "metric" ? 30 : Math.ceil(30 / 0.453592);
+                const maxWeight = unit === "metric" ? 250 : Math.floor(250 / 0.453592);
                 return (
                   <div className="fit-wizard-number-wrap" key={field}>
                     <label htmlFor="measure-weight">Weight <small>{unit === "metric" ? "kg" : "lb"} · optional</small></label>
-                    <input id="measure-weight" type="number" step="any" min={unit === "metric" ? 30 : 66} max={unit === "metric" ? 250 : 550} {...numericInput("weight")} />
+                    <input id="measure-weight" type="number" step="any" min={minWeight} max={maxWeight} {...numericInput("weight")} />
                   </div>
                 );
               }
               const definition = definitions[field as Exclude<NumericField, "weight">];
-              const min = Math.round(definition.min * (unit === "metric" ? 1 : 1 / 2.54));
-              const max = Math.round(definition.max * (unit === "metric" ? 1 : 1 / 2.54));
+              const min = Math.ceil(definition.min * (unit === "metric" ? 1 : 1 / 2.54));
+              const max = Math.floor(definition.max * (unit === "metric" ? 1 : 1 / 2.54));
               return (
                 <div className="fit-wizard-number-wrap" key={field}>
                   <label htmlFor={`extra-${field}`}>{definition.title} <small>{displayUnit} · optional</small></label>

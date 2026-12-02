@@ -49,7 +49,7 @@ For each product, open **Settings → Custom data → Products → Add definitio
 - Type: **JSON**
 - Storefront API access: enabled
 
-Paste a chart shaped like `src/lib/seed-size-charts.json`. Each chart row's `body_ranges` are body measurements in centimetres (not garment dimensions); add actual garment dimensions in `garment_measurements`, and set the product's stretch, fit type, and adjustability accurately. The Storefront query reads this metafield and refreshes through the existing 60-second Shopify fetch revalidation. The shipped charts are illustrative only; they are not certified against a standard and must be replaced with brand fit data before production.
+Paste a chart shaped like `src/lib/seed-size-charts.json`. Each chart row's `body_ranges` are body measurements in centimetres (not garment dimensions); add actual garment dimensions in `garment_measurements`, and set the product's stretch, fit type, and adjustability accurately. Keep `isIllustrative: true` until the ranges have been verified against the product's actual fit data; illustrative charts are displayed as low-confidence estimates. The Storefront query reads this metafield and refreshes through the existing 60-second Shopify fetch revalidation. The shipped charts are illustrative only; they are not certified against a standard and must be replaced with brand fit data before production.
 
 Collection fallbacks are in `src/lib/default-size-charts.ts` for dirndls, blouses, aprons, lederhosen, shirts, and Jankers. EU sizes are included alongside approximate US/UK conversions. Product-specific Shopify JSON takes precedence.
 

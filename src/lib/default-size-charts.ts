@@ -51,6 +51,7 @@ export const WOMEN_DIRNDL_DEFAULT: SizeChart = {
   name: "Dirndl seed chart",
   category: "dirndl",
   gender: "women",
+  isIllustrative: true,
   disclaimer: "Illustrative seed chart based on common European body-measurement conventions. Replace with the brand's real chart before launch.",
   sizes: womenSizes,
 };
@@ -59,6 +60,7 @@ export const MEN_LEDERHOSEN_DEFAULT: SizeChart = {
   name: "Lederhosen seed chart",
   category: "lederhosen",
   gender: "men",
+  isIllustrative: true,
   disclaimer: "Illustrative seed chart based on common European body-measurement conventions. Replace with the brand's real chart before launch.",
   sizes: menSizes,
 };

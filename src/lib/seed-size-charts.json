@@ -3,6 +3,7 @@
     "name": "Dirndl seed chart",
     "category": "dirndl",
     "gender": "women",
+    "isIllustrative": true,
     "disclaimer": "Illustrative seed chart only. Replace with the brand's verified body-range and garment-measurement chart before launch.",
     "sizes": [
       { "size": "28", "eu": "28", "us": "00", "uk": "0", "body_ranges": { "bust": { "min": 68, "max": 72 }, "underbust": { "min": 58, "max": 62 }, "waist": { "min": 50, "max": 54 }, "hip": { "min": 76, "max": 80 }, "back_length": { "min": 38, "max": 40 }, "shoulder": { "min": 34, "max": 36 } }, "garment_measurements": {}, "stretch": "low", "fit_type": "regular", "adjustable": true },
@@ -30,6 +31,7 @@
     "name": "Lederhosen seed chart",
     "category": "lederhosen",
     "gender": "men",
+    "isIllustrative": true,
     "disclaimer": "Illustrative seed chart only. Replace with the brand's verified body-range and garment-measurement chart before launch.",
     "sizes": [
       { "size": "44", "eu": "44", "us": "34", "uk": "34", "body_ranges": { "waist": { "min": 76, "max": 80 }, "hip": { "min": 88, "max": 92 }, "thigh": { "min": 58, "max": 62 }, "rise": { "min": 28, "max": 30 } }, "garment_measurements": {}, "stretch": "none", "fit_type": "regular", "adjustable": true },

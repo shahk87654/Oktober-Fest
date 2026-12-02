@@ -14,19 +14,21 @@ function quickEstimate(profile: SizeProfile): SizeProfile {
   if (profile.mode !== "quick" || !profile.height || !profile.weight) return profile;
   const h = profile.height / 100;
   const bmi = profile.weight / (h * h);
-  const waist = Math.round(profile.height * (profile.gender === "women" ? 0.39 : 0.43) + (bmi - 22) * 1.15);
-  const measurements: Record<string, number> = { ...profile.measurements, waist };
+  const estimatedWaist = Math.round(profile.height * (profile.gender === "women" ? 0.39 : 0.43) + (bmi - 22) * 1.15);
+  const measurements: Record<string, number> = { ...profile.measurements };
+  measurements.waist ??= estimatedWaist;
+  const fitWaist = measurements.waist;
   if (profile.gender === "women") {
-    measurements.bust ??= waist + (profile.body_shape === "pear" ? 18 : 24);
-    measurements.underbust = measurements.bust - 12;
-    measurements.high_hip = waist + 10;
-    measurements.hip = waist + (profile.body_shape === "pear" ? 30 : 24);
-    measurements.back_length = Math.round(profile.height * 0.24);
-    measurements.shoulder = Math.round(profile.height * 0.22);
+    measurements.bust ??= fitWaist + (profile.body_shape === "pear" ? 18 : 24);
+    measurements.underbust ??= measurements.bust - 12;
+    measurements.high_hip ??= fitWaist + 10;
+    measurements.hip ??= fitWaist + (profile.body_shape === "pear" ? 30 : 24);
+    measurements.back_length ??= Math.round(profile.height * 0.24);
+    measurements.shoulder ??= Math.round(profile.height * 0.22);
   } else {
-    measurements.hip = waist + 18;
-    measurements.thigh = Math.round(profile.height * 0.35);
-    measurements.rise = Math.round(profile.height * 0.17);
+    measurements.hip ??= fitWaist + 18;
+    measurements.thigh ??= Math.round(profile.height * 0.35);
+    measurements.rise ??= Math.round(profile.height * 0.17);
   }
   return { ...profile, measurements };
 }
@@ -124,20 +126,23 @@ export function SizeAdvisorDrawer({
     }
     const activeChart = getSizeChart(sizeChartValue, completed.gender, productType);
     const computed = recommendSize(completed, activeChart);
-    const bodiceRow = [...activeChart.sizes].sort((a, b) => {
-      const bBust = b.body_ranges.bust;
-      const aBust = a.body_ranges.bust;
-      const value = completed.measurements.bust ?? 0;
-      return Math.abs(value - ((aBust?.min ?? value) + (aBust?.max ?? value)) / 2)
-        - Math.abs(value - ((bBust?.min ?? value) + (bBust?.max ?? value)) / 2);
-    })[0];
-    const skirtRow = [...activeChart.sizes].sort((a, b) => {
-      const value = completed.measurements.waist ?? 0;
-      const rangeA = a.body_ranges.waist;
-      const rangeB = b.body_ranges.waist;
-      return Math.abs(value - ((rangeA?.min ?? value) + (rangeA?.max ?? value)) / 2)
-        - Math.abs(value - ((rangeB?.min ?? value) + (rangeB?.max ?? value)) / 2);
-    })[0];
+    const closestSizeFor = (measurement: string, value: number | undefined) => {
+      if (value === undefined) return undefined;
+      return activeChart.sizes
+        .filter((row) => row.body_ranges[measurement])
+        .sort((a, b) => {
+          const rangeA = a.body_ranges[measurement];
+          const rangeB = b.body_ranges[measurement];
+          const distanceA = value < rangeA.min ? rangeA.min - value : value > rangeA.max ? value - rangeA.max : 0;
+          const distanceB = value < rangeB.min ? rangeB.min - value : value > rangeB.max ? value - rangeB.max : 0;
+          if (distanceA !== distanceB) return distanceA - distanceB;
+          const midpointA = (rangeA.min + rangeA.max) / 2;
+          const midpointB = (rangeB.min + rangeB.max) / 2;
+          return Math.abs(value - midpointA) - Math.abs(value - midpointB);
+        })[0];
+    };
+    const bodiceRow = closestSizeFor("bust", completed.measurements.bust);
+    const skirtRow = closestSizeFor("waist", completed.measurements.waist);
     if (activeChart.category === "dirndl") {
       computed.bodiceSize = bodiceRow?.size;
       computed.skirtSize = skirtRow?.size;
@@ -150,6 +155,10 @@ export function SizeAdvisorDrawer({
       computed.waistHipRatio = completed.measurements.waist / completed.measurements.hip;
     }
     computed.bodyShape = completed.body_shape?.replaceAll("-", " ");
+    if (activeChart.isIllustrative) {
+      computed.modeLabel = "estimated";
+      computed.confidence = "Low";
+    }
     if (availableSizes.length && computed.recommendedSize !== "—") {
       const recommendedRow = activeChart.sizes.find((row) => row.size === computed.recommendedSize);
       const aliases = [computed.recommendedSize, recommendedRow?.eu, recommendedRow?.us, recommendedRow?.uk]
@@ -170,14 +179,7 @@ export function SizeAdvisorDrawer({
         aliases.includes(size.toLowerCase().replace(/^(eu|us|uk)\s*/, "").trim()),
       );
       if (!matching) {
-        const numericSizes = availableSizes.filter((size) => Number.isFinite(Number(size)));
-        if (numericSizes.length) {
-          computed.recommendedSize = numericSizes.reduce((best, size) =>
-              Math.abs(Number(size) - Number(recommendedRow?.eu ?? computed.recommendedSize)) < Math.abs(Number(best) - Number(recommendedRow?.eu ?? computed.recommendedSize)) ? size : best,
-            numericSizes[0])
-        } else {
-          computed.variantMappingWarning = "Your product's size options do not match its chart. Please contact us before ordering.";
-        }
+        computed.variantMappingWarning = "Your product's size options do not match its chart. Please contact us before ordering.";
       } else computed.recommendedSize = matching;
     }
     window.dispatchEvent(new CustomEvent("size_recommended", { detail: { product: productTitle, size: computed.recommendedSize, confidence: computed.confidence } }));

@@ -200,18 +200,40 @@ function createFigure(
   const heightValue = measurements?.height ?? 170;
   const bmi = weightValue ? weightValue / ((heightValue / 100) * (heightValue / 100)) : 22;
   const weightScale = THREE.MathUtils.clamp(bmi / 22, 0.78, 1.35);
-  const shapeShoulder = isWomen
+  const measuredChest = measurements?.bust !== undefined || measurements?.chest !== undefined;
+  const measuredWaist = measurements?.waist !== undefined;
+  const measuredHip = measurements?.hip !== undefined;
+  const measuredShoulder = measurements?.shoulder !== undefined;
+  const shapeShoulder = isWomen && !measuredShoulder
     ? bodyShape === "inverted-triangle" ? 1.12 : bodyShape === "pear" ? 0.94 : 1
-    : bodyShape === "broad" || bodyShape === "athletic" ? 1.12 : bodyShape === "round" ? 0.96 : 1;
-  const shapeWaist = isWomen
+    : !isWomen && !measuredShoulder
+      ? bodyShape === "broad" || bodyShape === "athletic" ? 1.12 : bodyShape === "round" ? 0.96 : 1
+      : 1;
+  const shapeWaist = isWomen && !measuredWaist
     ? bodyShape === "hourglass" ? 0.88 : bodyShape === "apple" ? 1.12 : bodyShape === "pear" ? 0.96 : 1
-    : bodyShape === "round" ? 1.14 : bodyShape === "athletic" ? 0.94 : 1;
-  const shapeHip = isWomen
+    : !isWomen && !measuredWaist
+      ? bodyShape === "round" ? 1.14 : bodyShape === "athletic" ? 0.94 : 1
+      : 1;
+  const shapeHip = isWomen && !measuredHip
     ? bodyShape === "pear" ? 1.12 : bodyShape === "hourglass" ? 1.08 : bodyShape === "inverted-triangle" ? 0.94 : 1
-    : bodyShape === "round" ? 1.08 : bodyShape === "athletic" ? 0.96 : 1;
-  const chestScale = THREE.MathUtils.clamp((bustValue / (isWomen ? 92 : 102)) * weightScale, 0.76, 1.58);
-  const waistScale = THREE.MathUtils.clamp((waistValue / (isWomen ? 76 : 88)) * shapeWaist * weightScale, 0.72, 1.68);
-  const hipScale = THREE.MathUtils.clamp((hipValue / (isWomen ? 98 : 100)) * shapeHip * weightScale, 0.76, 1.58);
+    : !isWomen && !measuredHip
+      ? bodyShape === "round" ? 1.08 : bodyShape === "athletic" ? 0.96 : 1
+      : 1;
+  const chestScale = THREE.MathUtils.clamp(
+    (bustValue / (isWomen ? 92 : 102)) * (measuredChest ? 1 : weightScale),
+    0.76,
+    1.58,
+  );
+  const waistScale = THREE.MathUtils.clamp(
+    (waistValue / (isWomen ? 76 : 88)) * shapeWaist * (measuredWaist ? 1 : weightScale),
+    0.72,
+    1.68,
+  );
+  const hipScale = THREE.MathUtils.clamp(
+    (hipValue / (isWomen ? 98 : 100)) * shapeHip * (measuredHip ? 1 : weightScale),
+    0.76,
+    1.58,
+  );
   const shoulderScale = THREE.MathUtils.clamp((shoulderValue / (isWomen ? 40 : 46)) * shapeShoulder, 0.86, 1.18);
   const ease = fitPreference === "relaxed" ? 1.08 : fitPreference === "fitted" ? 0.97 : 1;
   const shoulderWidth = (isWomen ? 0.34 : 0.4) * shoulderScale;
@@ -520,7 +542,7 @@ export function FitAvatar3D({
       ? `${(unit === "imperial" ? measurementValue * 2.20462 : measurementValue).toFixed(1)} ${unit === "imperial" ? "lb" : "kg"}`
       : activeMeasurement === "height"
         ? `${(unit === "imperial" ? measurementValue / 2.54 : measurementValue).toFixed(1)} ${unit === "imperial" ? "in" : "cm"}`
-        : `${measurementValue.toFixed(1)} cm`
+        : `${(unit === "imperial" ? measurementValue / 2.54 : measurementValue).toFixed(1)} ${unit === "imperial" ? "in" : "cm"}`
     : "Add measurement";
   const shapeLabel = bodyShape ? bodyShape.replaceAll("-", " ") : "not set";
   const fitLabel = fitPreference === "fitted" ? "Close" : fitPreference === "relaxed" ? "Relaxed" : "Classic";

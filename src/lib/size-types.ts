@@ -29,6 +29,7 @@ export type SizeChart = {
   gender: Gender;
   sizes: SizeRow[];
   disclaimer?: string;
+  isIllustrative?: boolean;
 };
 
 export type SizeProfile = {
