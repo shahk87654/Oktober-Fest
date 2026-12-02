@@ -20,7 +20,13 @@ const amber = 0xc99a48;
 const burgundy = 0x792d38;
 
 function makeMaterial(color: number, roughness = 0.6) {
-  return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.06 });
+  return new THREE.MeshPhysicalMaterial({
+    color,
+    roughness,
+    metalness: 0.02,
+    clearcoat: roughness > 0.65 ? 0.05 : 0.12,
+    clearcoatRoughness: 0.7,
+  });
 }
 
 function addCapsule(
@@ -31,7 +37,7 @@ function addCapsule(
   material: THREE.Material,
 ) {
   const length = start.distanceTo(end);
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.82, radius, length, 14), material);
+  const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, length, 8, 24), material);
   mesh.position.copy(start).add(end).multiplyScalar(0.5);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.clone().sub(start).normalize());
   parent.add(mesh);
@@ -43,10 +49,74 @@ function addEllipsoid(
   scale: [number, number, number],
   material: THREE.Material,
 ) {
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), material);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), material);
+  mesh.geometry.computeVertexNormals();
   mesh.position.set(...position);
   mesh.scale.set(...scale);
   parent.add(mesh);
+}
+
+function addEllipticalSurface(
+  parent: THREE.Group,
+  rings: Array<{ y: number; rx: number; rz: number }>,
+  material: THREE.Material,
+) {
+  const radialSegments = 64;
+  const verticalSegments = 10;
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const smoothRings: Array<{ y: number; rx: number; rz: number }> = [];
+  const interpolate = (p0: number, p1: number, p2: number, p3: number, t: number) => {
+    const t2 = t * t;
+    const t3 = t2 * t;
+    return 0.5 * (
+      2 * p1 +
+      (-p0 + p2) * t +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+      (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+    );
+  };
+
+  for (let index = 0; index < rings.length - 1; index += 1) {
+    const before = rings[Math.max(0, index - 1)];
+    const start = rings[index];
+    const end = rings[index + 1];
+    const after = rings[Math.min(rings.length - 1, index + 2)];
+    for (let segment = 0; segment < verticalSegments; segment += 1) {
+      const t = segment / verticalSegments;
+      smoothRings.push({
+        y: interpolate(before.y, start.y, end.y, after.y, t),
+        rx: Math.max(0.01, interpolate(before.rx, start.rx, end.rx, after.rx, t)),
+        rz: Math.max(0.01, interpolate(before.rz, start.rz, end.rz, after.rz, t)),
+      });
+    }
+  }
+  smoothRings.push(rings[rings.length - 1]);
+
+  smoothRings.forEach((ring) => {
+    for (let segment = 0; segment < radialSegments; segment += 1) {
+      const angle = (segment / radialSegments) * Math.PI * 2;
+      positions.push(Math.cos(angle) * ring.rx, ring.y, Math.sin(angle) * ring.rz);
+    }
+  });
+
+  for (let ring = 0; ring < smoothRings.length - 1; ring += 1) {
+    for (let segment = 0; segment < radialSegments; segment += 1) {
+      const a = ring * radialSegments + segment;
+      const next = ring * radialSegments + ((segment + 1) % radialSegments);
+      const b = (ring + 1) * radialSegments + segment;
+      const nextBelow = (ring + 1) * radialSegments + ((segment + 1) % radialSegments);
+      indices.push(a, next, b, next, nextBelow, b);
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, material);
+  parent.add(mesh);
+  return mesh;
 }
 
 function measurementRing(
@@ -58,7 +128,7 @@ function measurementRing(
 ) {
   const active = activeMeasurement === name;
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(radius, active ? 0.022 : 0.009, 8, 72),
+    new THREE.TorusGeometry(radius, active ? 0.018 : 0.006, 12, 96),
     new THREE.MeshBasicMaterial({
       color: active ? amber : ivory,
       transparent: true,
@@ -92,6 +162,7 @@ function disposeObject(object: THREE.Object3D) {
 
 const measurementNames: Record<string, string> = {
   height: "Height",
+  weight: "Weight",
   bust: "Bust",
   underbust: "Underbust",
   chest: "Chest",
@@ -125,6 +196,10 @@ function createFigure(
   const waistValue = measurements?.waist ?? (isWomen ? 76 : 88);
   const hipValue = measurements?.hip ?? (isWomen ? 98 : 100);
   const shoulderValue = measurements?.shoulder ?? (isWomen ? 40 : 46);
+  const weightValue = measurements?.weight;
+  const heightValue = measurements?.height ?? 170;
+  const bmi = weightValue ? weightValue / ((heightValue / 100) * (heightValue / 100)) : 22;
+  const weightScale = THREE.MathUtils.clamp(bmi / 22, 0.78, 1.35);
   const shapeShoulder = isWomen
     ? bodyShape === "inverted-triangle" ? 1.12 : bodyShape === "pear" ? 0.94 : 1
     : bodyShape === "broad" || bodyShape === "athletic" ? 1.12 : bodyShape === "round" ? 0.96 : 1;
@@ -134,50 +209,66 @@ function createFigure(
   const shapeHip = isWomen
     ? bodyShape === "pear" ? 1.12 : bodyShape === "hourglass" ? 1.08 : bodyShape === "inverted-triangle" ? 0.94 : 1
     : bodyShape === "round" ? 1.08 : bodyShape === "athletic" ? 0.96 : 1;
-  const chestScale = THREE.MathUtils.clamp(bustValue / (isWomen ? 92 : 102), 0.84, 1.2);
-  const waistScale = THREE.MathUtils.clamp((waistValue / (isWomen ? 76 : 88)) * shapeWaist, 0.8, 1.24);
-  const hipScale = THREE.MathUtils.clamp((hipValue / (isWomen ? 98 : 100)) * shapeHip, 0.82, 1.2);
+  const chestScale = THREE.MathUtils.clamp((bustValue / (isWomen ? 92 : 102)) * weightScale, 0.76, 1.58);
+  const waistScale = THREE.MathUtils.clamp((waistValue / (isWomen ? 76 : 88)) * shapeWaist * weightScale, 0.72, 1.68);
+  const hipScale = THREE.MathUtils.clamp((hipValue / (isWomen ? 98 : 100)) * shapeHip * weightScale, 0.76, 1.58);
   const shoulderScale = THREE.MathUtils.clamp((shoulderValue / (isWomen ? 40 : 46)) * shapeShoulder, 0.86, 1.18);
   const ease = fitPreference === "relaxed" ? 1.08 : fitPreference === "fitted" ? 0.97 : 1;
   const shoulderWidth = (isWomen ? 0.34 : 0.4) * shoulderScale;
   const chestWidth = (isWomen ? 0.29 : 0.32) * chestScale * ease;
   const hipWidth = (isWomen ? 0.35 : 0.31) * hipScale * ease;
+  const chestDepth = (isWomen ? 0.19 : 0.21) * chestScale * ease;
+  const waistDepth = 0.16 * waistScale * ease;
+  const hipDepth = (isWomen ? 0.24 : 0.22) * hipScale * ease;
   const heightScale = THREE.MathUtils.clamp((measurements?.height ?? 170) / 170, 0.8, 1.2);
   body.scale.y = heightScale;
   body.position.y = 0.61 * (heightScale - 1);
+  group.scale.setScalar(1.08);
 
-  addEllipsoid(body, [0, 2.44, 0], [0.19, 0.24, 0.18], figureMaterial);
-  addCapsule(body, new THREE.Vector3(0, 2.1, 0), new THREE.Vector3(0, 2.27, 0), isWomen ? 0.085 : 0.105, figureMaterial);
-
-  addEllipsoid(body, [0, 1.83, 0], [shoulderWidth, isWomen ? 0.31 : 0.36, isWomen ? 0.2 : 0.23], clothMaterial);
-  addEllipsoid(body, [0, 1.56, 0], [chestWidth, isWomen ? 0.26 : 0.32, isWomen ? 0.19 : 0.22], clothMaterial);
-  if (isWomen) {
-    const bustRadius = THREE.MathUtils.clamp(chestScale, 0.88, 1.18);
-    for (const side of [-1, 1]) {
-      addEllipsoid(body, [side * 0.115 * bustRadius, 1.7, 0.155], [0.12 * bustRadius, 0.12 * bustRadius, 0.075], clothMaterial);
-    }
+  addEllipsoid(body, [0, 2.44, 0], [0.17, 0.22, 0.16], figureMaterial);
+  addEllipsoid(body, [0, 2.49, -0.025], [0.178, 0.205, 0.168], makeMaterial(0x241713, 0.72));
+  addEllipsoid(body, [0.11, 2.48, -0.012], [0.075, 0.14, 0.11], makeMaterial(0x241713, 0.72));
+  addEllipsoid(body, [-0.11, 2.48, -0.012], [0.075, 0.14, 0.11], makeMaterial(0x241713, 0.72));
+  addCapsule(body, new THREE.Vector3(0, 2.1, 0), new THREE.Vector3(0, 2.27, 0), isWomen ? 0.078 : 0.092, figureMaterial);
+  addEllipsoid(body, [0.042, 2.44, 0.155], [0.018, 0.012, 0.006], accentMaterial);
+  addEllipsoid(body, [-0.042, 2.44, 0.155], [0.018, 0.012, 0.006], accentMaterial);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.055, 12), figureMaterial);
+  nose.position.set(0, 2.42, 0.17);
+  nose.rotation.x = Math.PI / 2;
+  body.add(nose);
+  for (const side of [-1, 1]) {
+    addEllipsoid(body, [side * 0.172, 2.43, 0], [0.025, 0.055, 0.018], figureMaterial);
   }
-  addEllipsoid(body, [0, 1.28, 0], [(isWomen ? 0.235 : 0.29) * waistScale * ease, 0.25, 0.18], clothMaterial);
-  addEllipsoid(body, [0, 0.94, 0], [hipWidth, isWomen ? 0.31 : 0.27, isWomen ? 0.23 : 0.21], isWomen ? clothMaterial : figureMaterial);
-  addEllipsoid(body, [0, 0.7, 0], [isWomen ? 0.39 * hipScale * ease : 0.3 * hipScale * ease, isWomen ? 0.24 : 0.2, isWomen ? 0.24 : 0.2], clothMaterial);
+
+  addEllipticalSurface(body, [
+    { y: 2.08, rx: shoulderWidth * 0.96, rz: 0.17 },
+    { y: 1.88, rx: shoulderWidth, rz: chestDepth },
+    { y: 1.76, rx: chestWidth * 1.02, rz: chestDepth * 1.05 },
+    { y: 1.62, rx: chestWidth, rz: chestDepth },
+    { y: 1.42, rx: chestWidth * 0.92, rz: chestDepth * 0.95 },
+    { y: 1.28, rx: 0.235 * waistScale * ease, rz: waistDepth },
+    { y: 1.08, rx: hipWidth * 0.94, rz: hipDepth * 0.84 },
+    { y: 0.86, rx: isWomen ? 0.39 * hipScale * ease : 0.31 * hipScale * ease, rz: hipDepth },
+    { y: 0.62, rx: isWomen ? 0.43 * hipScale * ease : 0.34 * hipScale * ease, rz: hipDepth * 1.04 },
+  ], clothMaterial);
 
   const armRadius = isWomen ? 0.075 : 0.095;
   for (const side of [-1, 1]) {
     addCapsule(
       body,
       new THREE.Vector3(side * shoulderWidth * 0.8, 1.98, 0),
-      new THREE.Vector3(side * 0.46, 1.4, 0.02),
-      armRadius,
-      figureMaterial,
+      new THREE.Vector3(side * 0.46, 1.48, 0.02),
+      armRadius * 1.08,
+      clothMaterial,
     );
     addCapsule(
       body,
-      new THREE.Vector3(side * 0.46, 1.4, 0.02),
-      new THREE.Vector3(side * 0.48, 0.98, 0.03),
-      armRadius * 0.82,
+      new THREE.Vector3(side * 0.46, 1.48, 0.02),
+      new THREE.Vector3(side * 0.48, 1.02, 0.03),
+      armRadius * 0.72,
       figureMaterial,
     );
-    addEllipsoid(body, [side * 0.48, 0.92, 0.03], [0.06, 0.1, 0.055], accentMaterial);
+    addEllipsoid(body, [side * 0.48, 0.94, 0.03], [0.045, 0.08, 0.042], figureMaterial);
 
     addCapsule(
       body,
@@ -193,13 +284,21 @@ function createFigure(
       0.09,
       figureMaterial,
     );
-    addEllipsoid(body, [side * 0.19, -0.61, 0.1], [0.105, 0.06, 0.2], accentMaterial);
+    addEllipsoid(body, [side * 0.19, -0.64, 0.13], [0.11, 0.07, 0.24], makeMaterial(isWomen ? 0x241713 : 0x1b1b1a, 0.45));
   }
 
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.012, 8, 28), accentMaterial);
-  collar.position.set(0, 2.16, 0);
-  collar.rotation.x = Math.PI / 2;
-  body.add(collar);
+  if (isWomen) {
+    const bodicePanel = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.58, 8, 12), accentMaterial);
+    bodicePanel.position.set(0, 1.61, 0.192);
+    body.add(bodicePanel);
+    const hem = new THREE.Mesh(
+      new THREE.TorusGeometry(isWomen ? 0.43 * hipScale * ease : 0.34 * hipScale * ease, 0.012, 6, 48),
+      accentMaterial,
+    );
+    hem.rotation.x = Math.PI / 2;
+    hem.position.set(0, 0.62, 0);
+    body.add(hem);
+  }
 
   measurementRing(body, "bust", 1.75, 0.39 * chestScale, activeMeasurement);
   measurementRing(body, "chest", 1.75, 0.42 * chestScale, activeMeasurement);
@@ -250,6 +349,14 @@ function createFigure(
   return group;
 }
 
+function cameraFrame(height: number | undefined, fieldOfView: number) {
+  const heightScale = THREE.MathUtils.clamp((height ?? 170) / 170, 0.8, 1.2);
+  const modelHeight = 3.65 * heightScale * 1.08;
+  const targetY = 1.0 * heightScale * 1.08;
+  const distance = (modelHeight / (2 * Math.tan(THREE.MathUtils.degToRad(fieldOfView / 2)))) * 1.12;
+  return { targetY, distance };
+}
+
 export function FitAvatar3D({
   gender,
   activeMeasurement,
@@ -260,6 +367,8 @@ export function FitAvatar3D({
 }: FitAvatar3DProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const modelRef = useRef<THREE.Group | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const cameraTargetRef = useRef({ y: 1.05, z: 5.9 });
   const dragRef = useRef({ active: false, lastX: 0, lastY: 0 });
   const autoRotateRef = useRef(true);
   const [view, setView] = useState<"front" | "side" | "back">("front");
@@ -271,13 +380,18 @@ export function FitAvatar3D({
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(forest);
-    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 30);
-    camera.position.set(0, 1.1, 5.3);
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 30);
+    const initialFrame = cameraFrame(initialFigure.current.measurements?.height, camera.fov);
+    camera.position.set(0, initialFrame.targetY, initialFrame.distance);
+    camera.lookAt(0, initialFrame.targetY, 0);
+    cameraRef.current = camera;
+    cameraTargetRef.current = { y: initialFrame.targetY, z: initialFrame.distance };
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     } catch {
+      cameraRef.current = null;
       host.dataset.webglUnavailable = "true";
       host.setAttribute("role", "status");
       host.setAttribute("aria-label", "Interactive 3D is unavailable on this device. Your size recommendation will still work.");
@@ -341,6 +455,20 @@ export function FitAvatar3D({
     const animate = () => {
       frame = window.requestAnimationFrame(animate);
       if (autoRotateRef.current && !dragRef.current.active && !prefersReducedMotion) model.rotation.y += 0.0015;
+      const target = cameraTargetRef.current;
+      if (prefersReducedMotion) {
+        camera.position.y = target.y;
+        camera.position.z = target.z;
+      } else {
+        camera.position.y = THREE.MathUtils.lerp(camera.position.y, target.y, 0.12);
+        camera.position.z = THREE.MathUtils.lerp(camera.position.z, target.z, 0.12);
+      }
+      camera.lookAt(0, camera.position.y, 0);
+      if (!prefersReducedMotion) {
+        model.scale.x = THREE.MathUtils.lerp(model.scale.x, 1.08, 0.08);
+        model.scale.y = THREE.MathUtils.lerp(model.scale.y, 1.08, 0.08);
+        model.scale.z = THREE.MathUtils.lerp(model.scale.z, 1.08, 0.08);
+      }
       renderer.render(scene, camera);
     };
     animate();
@@ -352,8 +480,16 @@ export function FitAvatar3D({
       renderer.dispose();
       renderer.domElement.remove();
       modelRef.current = null;
+      cameraRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const camera = cameraRef.current;
+    if (!camera) return;
+    const frame = cameraFrame(measurements?.height, camera.fov);
+    cameraTargetRef.current = { y: frame.targetY, z: frame.distance };
+  }, [measurements?.height]);
 
   useEffect(() => {
     const model = modelRef.current;
@@ -361,6 +497,8 @@ export function FitAvatar3D({
     const freshModel = createFigure(gender, activeMeasurement, measurements, bodyShape, fitPreference);
     const oldBody = model.children[0];
     const oldHalo = model.children[1];
+    const body = freshModel.children.find((child) => child instanceof THREE.Group);
+    const halo = freshModel.children.find((child) => !(child instanceof THREE.Group));
     if (oldBody) {
       model.remove(oldBody);
       oldBody.traverse(disposeObject);
@@ -369,13 +507,8 @@ export function FitAvatar3D({
       model.remove(oldHalo);
       oldHalo.traverse(disposeObject);
     }
-    freshModel.children.forEach((child) => {
-      if (child instanceof THREE.Group) {
-        model.add(child);
-      } else {
-        model.add(child);
-      }
-    });
+    if (body) model.add(body);
+    if (halo) model.add(halo);
   }, [gender, activeMeasurement, measurements, bodyShape, fitPreference]);
 
   const measurementName = activeMeasurement
@@ -383,7 +516,11 @@ export function FitAvatar3D({
     : "Body proportions";
   const measurementValue = activeMeasurement ? measurements?.[activeMeasurement] : undefined;
   const shownValue = typeof measurementValue === "number"
-    ? `${(unit === "imperial" ? measurementValue / 2.54 : measurementValue).toFixed(1)} ${unit === "imperial" ? "in" : "cm"}`
+    ? activeMeasurement === "weight"
+      ? `${(unit === "imperial" ? measurementValue * 2.20462 : measurementValue).toFixed(1)} ${unit === "imperial" ? "lb" : "kg"}`
+      : activeMeasurement === "height"
+        ? `${(unit === "imperial" ? measurementValue / 2.54 : measurementValue).toFixed(1)} ${unit === "imperial" ? "in" : "cm"}`
+        : `${measurementValue.toFixed(1)} cm`
     : "Add measurement";
   const shapeLabel = bodyShape ? bodyShape.replaceAll("-", " ") : "not set";
   const fitLabel = fitPreference === "fitted" ? "Close" : fitPreference === "relaxed" ? "Relaxed" : "Classic";

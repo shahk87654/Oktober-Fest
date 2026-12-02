@@ -14,7 +14,7 @@ import { MeasurementGuide } from "./measurement-guide";
 
 const FitAvatar3D = dynamic(
   () => import("./fit-avatar-3d").then((module) => module.FitAvatar3D),
-  { ssr: false, loading: () => <div className="fit-avatar-loading"><span>Preparing your 3D fit model…</span></div> },
+  { ssr: false, loading: () => <div className="fit-avatar-loading"><span>Preparing fit model…</span></div> },
 );
 
 const optionalNumber = (min: number, max: number) => z.preprocess(
@@ -138,15 +138,21 @@ function exactSteps(gender: Gender, productType: string): Step[] {
   return steps;
 }
 
-function quickSteps(): Step[] {
-  return [
+function quickSteps(gender: Gender): Step[] {
+  const steps: Step[] = [
     measureStep(["height"]),
     { title: "Your weight", subtitle: "Only used for an approximate fit estimate.", kind: "measure", fields: ["weight"] },
+  ];
+  if (gender === "women") {
+    steps.push(measureStep(["bust"], "Measure around the fullest point, keeping the tape level."));
+  }
+  steps.push(
     { title: "Your age range", subtitle: "A broad range is enough; we don’t need your exact age.", kind: "age", fields: [] },
     { title: "Your silhouette", subtitle: "Choose the shape that feels most like you.", kind: "shape", fields: [] },
     { title: "Your preferred fit", subtitle: "We’ll use this to fine-tune the size suggestion.", kind: "fit", fields: [] },
     { title: "Keep it private", subtitle: "Your measurements are used only to recommend a size.", kind: "privacy", fields: [] },
-  ];
+  );
+  return steps;
 }
 
 export function MeasurementForm({
@@ -167,7 +173,7 @@ export function MeasurementForm({
   const savedProfile = useSizeProfileStore((state) => state.profile);
   const setUnit = useSizeProfileStore((state) => state.setUnit);
   const activeProfile = savedProfile?.gender === gender ? savedProfile : null;
-  const steps = useMemo(() => mode === "quick" ? quickSteps() : exactSteps(gender, productType), [mode, gender, productType]);
+  const steps = useMemo(() => mode === "quick" ? quickSteps(gender) : exactSteps(gender, productType), [mode, gender, productType]);
   const currentStep = steps[stepIndex];
   const { register, handleSubmit, control, getValues, setValue, trigger, setError, formState: { errors } } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(measureSchema),
@@ -202,13 +208,7 @@ export function MeasurementForm({
         hip: Number(values.hip) * (unit === "imperial" ? 2.54 : 1),
       })
     : null;
-  const focusMeasurement = currentStep.fields[0] === "weight" ? undefined : currentStep.fields[0];
   const percent = Math.round(((stepIndex + 1) / steps.length) * 100);
-  const modelMeasurements = Object.fromEntries(
-    Object.entries(values)
-      .filter((entry): entry is [string, number] => typeof entry[1] === "number" && entry[0] !== "weight")
-      .map(([key, value]) => [key, unit === "imperial" ? value * 2.54 : value]),
-  );
 
   const changeUnit = (nextUnit: "metric" | "imperial") => {
     if (unit === nextUnit) return;
@@ -274,6 +274,14 @@ export function MeasurementForm({
 
   const numericInput = (field: NumericField) => register(field, { valueAsNumber: true });
   const displayUnit = unit === "metric" ? "cm" : "in";
+  const focusMeasurement = currentStep.fields[0] === "weight" ? "weight" : currentStep.fields[0];
+  const modelMeasurements = Object.fromEntries(
+    Object.entries(values)
+      .filter((entry): entry is [string, number] => typeof entry[1] === "number")
+      .map(([key, value]) => [key, unit === "imperial"
+        ? (key === "weight" ? value * 0.453592 : value * 2.54)
+        : value]),
+  );
 
   return (
     <form className="fit-wizard" onSubmit={handleSubmit(submit)}>

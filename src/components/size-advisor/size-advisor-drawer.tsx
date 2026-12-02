@@ -2,7 +2,6 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Check, Ruler, ScanLine, Sparkles, UserRound, X } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { recommendSize, calculateBodyShape, validateMeasurements } from "@/lib/size-engine";
 import { getSizeChart, inferSizingGender } from "@/lib/size-recommendation-utils";
@@ -11,11 +10,6 @@ import type { Gender, SizeProfile, SizeRecommendation } from "@/lib/size-types";
 import { MeasurementForm } from "./measurement-form";
 import { SizeResultCard } from "./size-result-card";
 
-const FitAvatar3D = dynamic(
-  () => import("./fit-avatar-3d").then((module) => module.FitAvatar3D),
-  { ssr: false, loading: () => <div className="fit-avatar-loading"><span>Preparing your 3D fit model…</span></div> },
-);
-
 function quickEstimate(profile: SizeProfile): SizeProfile {
   if (profile.mode !== "quick" || !profile.height || !profile.weight) return profile;
   const h = profile.height / 100;
@@ -23,7 +17,7 @@ function quickEstimate(profile: SizeProfile): SizeProfile {
   const waist = Math.round(profile.height * (profile.gender === "women" ? 0.39 : 0.43) + (bmi - 22) * 1.15);
   const measurements: Record<string, number> = { ...profile.measurements, waist };
   if (profile.gender === "women") {
-    measurements.bust = waist + (profile.body_shape === "pear" ? 18 : 24);
+    measurements.bust ??= waist + (profile.body_shape === "pear" ? 18 : 24);
     measurements.underbust = measurements.bust - 12;
     measurements.high_hip = waist + 10;
     measurements.hip = waist + (profile.body_shape === "pear" ? 30 : 24);
@@ -164,9 +158,9 @@ export function SizeAdvisorDrawer({
       const euSize = Number(recommendedRow?.eu ?? computed.recommendedSize);
       if (activeChart.gender === "women" && euSize) {
         aliases.push(
-          euSize <= 32 ? "xs" : euSize <= 34 ? "s" : euSize <= 36 ? "s" :
+          euSize <= 28 ? "xxs" : euSize <= 32 ? "xs" : euSize <= 36 ? "s" :
           euSize <= 40 ? "m" : euSize <= 44 ? "l" : euSize <= 48 ? "xl" :
-          euSize <= 52 ? "xxl" : "3xl",
+          euSize <= 52 ? "xxl" : euSize <= 56 ? "3xl" : euSize <= 60 ? "4xl" : "5xl",
         );
       }
       if (activeChart.gender === "men" && euSize) {
@@ -246,64 +240,71 @@ export function SizeAdvisorDrawer({
                 </section>
               ) : !mode && !profile ? (
                 <>
-                  <div className="advisor-onboarding-model">
-                    <FitAvatar3D gender={gender} activeMeasurement="waist" fitPreference="regular" />
-                  </div>
-                  <div className="advisor-progress" aria-label="Step 1 of 2">
-                    <span className="is-current">01</span><i /><span>02</span>
-                    <small>YOUR FIT PROFILE</small>
-                  </div>
-                  <p className="size-advisor-intro">A few details are all we need to recommend a more considered fit.</p>
-                  <fieldset className="advisor-gender">
-                    <legend>WHO ARE YOU DRESSING?</legend>
-                    {(["women", "men"] as const).map((option) => (
-                      <button
-                        key={option}
-                        type="button"
-                        className={gender === option ? "is-selected" : ""}
-                        aria-pressed={gender === option}
-                        onClick={() => setGender(option)}
-                      >
-                        <UserRound size={17} strokeWidth={1.6} />
-                        <span>{option === "women" ? "Women" : "Men"}</span>
-                        {gender === option && <Check className="advisor-selected-check" size={15} />}
+                  <div className="advisor-onboarding">
+                    <aside className="advisor-onboarding-visual">
+                      <div className="advisor-onboarding-mark">
+                        <Ruler size={42} strokeWidth={1} />
+                        <span>YOUR<br />MEASUREMENTS</span>
+                      </div>
+                      <div className="advisor-progress" aria-label="Step 1 of 2">
+                        <span className="is-current">01</span><i /><span>02</span>
+                        <small>YOUR FIT PROFILE</small>
+                      </div>
+                      <p className="size-advisor-intro">A few details are all we need to recommend a considered fit.</p>
+                      <p className="advisor-privacy">Private by design: no photos, only sizing measurements. Saving is optional.</p>
+                    </aside>
+                    <div className="advisor-onboarding-options">
+                      <fieldset className="advisor-gender">
+                        <legend>WHO ARE YOU DRESSING?</legend>
+                        {(["women", "men"] as const).map((option) => (
+                          <button
+                            key={option}
+                            type="button"
+                            className={gender === option ? "is-selected" : ""}
+                            aria-pressed={gender === option}
+                            onClick={() => setGender(option)}
+                          >
+                            <UserRound size={17} strokeWidth={1.6} />
+                            <span>{option === "women" ? "Women" : "Men"}</span>
+                            {gender === option && <Check className="advisor-selected-check" size={15} />}
+                          </button>
+                        ))}
+                      </fieldset>
+                      <fieldset className="advisor-mode-options">
+                        <legend>CHOOSE YOUR FIT METHOD</legend>
+                        <button
+                          type="button"
+                          aria-pressed={selectedMode === "quick"}
+                          className={`advisor-mode-card ${selectedMode === "quick" ? "is-selected" : ""}`}
+                          onClick={() => setSelectedMode("quick")}
+                        >
+                          <span className="advisor-mode-icon"><Sparkles size={18} /></span>
+                          <span className="advisor-mode-copy"><strong>Quick estimate</strong><small>Height, weight &amp; a few quick details</small></span>
+                          <span className="advisor-mode-tag">ESTIMATED</span>
+                          <span className="advisor-radio-mark" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={selectedMode === "exact"}
+                          className={`advisor-mode-card ${selectedMode === "exact" ? "is-selected" : ""}`}
+                          onClick={() => setSelectedMode("exact")}
+                        >
+                          <span className="advisor-mode-icon"><Ruler size={18} /></span>
+                          <span className="advisor-mode-copy"><strong>Exact measurements</strong><small>Guided step-by-step for your closest fit</small></span>
+                          <span className="advisor-mode-tag is-precise">MORE PRECISE</span>
+                          <span className="advisor-radio-mark" />
+                        </button>
+                        <div className="advisor-mode-card is-disabled" aria-disabled="true">
+                          <span className="advisor-mode-icon"><ScanLine size={18} /></span>
+                          <span className="advisor-mode-copy"><strong>Phone scan</strong><small>Fast body scan, coming soon</small></span>
+                          <span className="advisor-mode-tag">SOON</span>
+                        </div>
+                      </fieldset>
+                      <button type="button" className="advisor-primary-button advisor-continue-button" onClick={() => setMode(selectedMode)}>
+                        Continue <ArrowRight size={16} />
                       </button>
-                    ))}
-                  </fieldset>
-                  <fieldset className="advisor-mode-options">
-                    <legend>CHOOSE YOUR FIT METHOD</legend>
-                    <button
-                      type="button"
-                      aria-pressed={selectedMode === "quick"}
-                      className={`advisor-mode-card ${selectedMode === "quick" ? "is-selected" : ""}`}
-                      onClick={() => setSelectedMode("quick")}
-                    >
-                      <span className="advisor-mode-icon"><Sparkles size={18} /></span>
-                      <span className="advisor-mode-copy"><strong>Quick estimate</strong><small>Height, weight &amp; a few quick details</small></span>
-                      <span className="advisor-mode-tag">ESTIMATED</span>
-                      <span className="advisor-radio-mark" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={selectedMode === "exact"}
-                      className={`advisor-mode-card ${selectedMode === "exact" ? "is-selected" : ""}`}
-                      onClick={() => setSelectedMode("exact")}
-                    >
-                      <span className="advisor-mode-icon"><Ruler size={18} /></span>
-                      <span className="advisor-mode-copy"><strong>Exact measurements</strong><small>Guided step-by-step for your closest fit</small></span>
-                      <span className="advisor-mode-tag is-precise">MORE PRECISE</span>
-                      <span className="advisor-radio-mark" />
-                    </button>
-                    <div className="advisor-mode-card is-disabled" aria-disabled="true">
-                      <span className="advisor-mode-icon"><ScanLine size={18} /></span>
-                      <span className="advisor-mode-copy"><strong>Phone scan</strong><small>Fast body scan, coming soon</small></span>
-                      <span className="advisor-mode-tag">SOON</span>
                     </div>
-                  </fieldset>
-                  <button type="button" className="advisor-primary-button advisor-continue-button" onClick={() => setMode(selectedMode)}>
-                    Continue <ArrowRight size={16} />
-                  </button>
-                  <p className="advisor-privacy">Private by design: no photos, only sizing measurements. Saving is optional.</p>
+                  </div>
                 </>
               ) : mode === "scan" ? (
                 <p className="advisor-hint">No scan provider is configured yet.</p>

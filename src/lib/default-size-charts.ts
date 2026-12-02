@@ -1,16 +1,17 @@
 import type { SizeChart, SizeRow } from "./size-types";
 
-const womenSizes: SizeRow[] = Array.from({ length: 12 }, (_, index) => {
-  const eu = 32 + index * 2;
-  const bust = 76 + index * 4;
-  const underbust = 66 + index * 4;
-  const waist = 58 + index * 4;
-  const hip = 84 + index * 4;
+const womenSizes: SizeRow[] = Array.from({ length: 19 }, (_, index) => {
+  const eu = 28 + index * 2;
+  const sizeIndex = (eu - 32) / 2;
+  const bust = 76 + sizeIndex * 4;
+  const underbust = 66 + sizeIndex * 4;
+  const waist = 58 + sizeIndex * 4;
+  const hip = 84 + sizeIndex * 4;
   return {
     size: String(eu),
     eu: String(eu),
-    us: String(index * 2),
-    uk: String(index * 2 + 4),
+    us: eu < 32 ? "00" : String(eu - 32),
+    uk: String(eu - 28),
     stretch: "low",
     fit_type: "regular",
     adjustable: true,
@@ -19,8 +20,8 @@ const womenSizes: SizeRow[] = Array.from({ length: 12 }, (_, index) => {
       underbust: { min: underbust, max: underbust + 4 },
       waist: { min: waist, max: waist + 4 },
       hip: { min: hip, max: hip + 4 },
-      back_length: { min: 39 + Math.floor(index / 3), max: 41 + Math.floor(index / 3) },
-      shoulder: { min: 35 + Math.floor(index / 2), max: 37 + Math.floor(index / 2) },
+      back_length: { min: 39 + Math.floor(sizeIndex / 3), max: 41 + Math.floor(sizeIndex / 3) },
+      shoulder: { min: 35 + Math.floor(sizeIndex / 2), max: 37 + Math.floor(sizeIndex / 2) },
     },
   };
 });

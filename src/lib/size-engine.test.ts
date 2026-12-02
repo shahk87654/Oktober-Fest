@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recommendSize, validateMeasurements } from "./size-engine";
+import { WOMEN_DIRNDL_DEFAULT } from "./default-size-charts";
 import type { SizeChart, SizeProfile } from "./size-types";
 
 const chart: SizeChart = {
@@ -25,6 +26,11 @@ function profile(measurements: Record<string, number>): SizeProfile {
 }
 
 describe("recommendSize", () => {
+  it("supports the expanded women's size range at both ends", () => {
+    expect(recommendSize(profile({ bust: 69 }), WOMEN_DIRNDL_DEFAULT).recommendedSize).toBe("28");
+    expect(recommendSize(profile({ bust: 143 }), WOMEN_DIRNDL_DEFAULT).recommendedSize).toBe("64");
+  });
+
   it("reports neighboring sizes when a measurement sits on a shared boundary", () => {
     const result = recommendSize(profile({ waist: 70 }), chart);
     expect(result.recommendedSize).toBe("S");
