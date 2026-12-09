@@ -163,7 +163,8 @@ export function SizeAdvisorDrawer({
       const recommendedRow = activeChart.sizes.find((row) => row.size === computed.recommendedSize);
       const aliases = [computed.recommendedSize, recommendedRow?.eu, recommendedRow?.us, recommendedRow?.uk]
         .filter((label): label is string => Boolean(label))
-        .map((label) => label.toLowerCase().replace(/^(eu|us|uk)\s*/, "").trim());
+        .flatMap((label) => label.toLowerCase().split(/[-/]/))
+        .map((label) => label.replace(/^(eu|us|uk)\s*/, "").trim());
       const euSize = Number(recommendedRow?.eu ?? computed.recommendedSize);
       if (activeChart.gender === "women" && euSize) {
         aliases.push(

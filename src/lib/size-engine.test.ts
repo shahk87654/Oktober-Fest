@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recommendSize, validateMeasurements } from "./size-engine";
-import { WOMEN_DIRNDL_DEFAULT } from "./default-size-charts";
+import { MEN_LEDERHOSEN_DEFAULT, WOMEN_DIRNDL_DEFAULT } from "./default-size-charts";
 import type { SizeChart, SizeProfile } from "./size-types";
 
 const chart: SizeChart = {
@@ -26,9 +26,22 @@ function profile(measurements: Record<string, number>): SizeProfile {
 }
 
 describe("recommendSize", () => {
-  it("supports the expanded women's size range at both ends", () => {
-    expect(recommendSize(profile({ bust: 69 }), WOMEN_DIRNDL_DEFAULT).recommendedSize).toBe("28");
-    expect(recommendSize(profile({ bust: 143 }), WOMEN_DIRNDL_DEFAULT).recommendedSize).toBe("64");
+  it("uses the standard chart's EU women's size range", () => {
+    expect(WOMEN_DIRNDL_DEFAULT.sizes[0].size).toBe("32");
+    expect(WOMEN_DIRNDL_DEFAULT.sizes[WOMEN_DIRNDL_DEFAULT.sizes.length - 1].size).toBe("44");
+    expect(WOMEN_DIRNDL_DEFAULT.isIllustrative).toBe(true);
+    expect(WOMEN_DIRNDL_DEFAULT.sizes.find((row) => row.size === "44")?.us).toBe("XXL");
+  });
+
+  it("derives estimated body ranges from the standard garment dimensions and fit ease", () => {
+    const size36 = WOMEN_DIRNDL_DEFAULT.sizes.find((row) => row.size === "36");
+    expect(size36?.garment_measurements?.["chest-width"]).toBe(44);
+    expect(size36?.body_ranges.bust).toEqual({ min: 82, max: 87 });
+  });
+
+  it("uses the standard chart's EU men's bottoms model", () => {
+    expect(recommendSize(profile({ waist: 80 }), MEN_LEDERHOSEN_DEFAULT).recommendedSize).toBe("48");
+    expect(MEN_LEDERHOSEN_DEFAULT.sizes.find((row) => row.size === "44")?.us).toBe("28");
   });
 
   it("reports neighboring sizes when a measurement sits on a shared boundary", () => {
@@ -57,14 +70,14 @@ describe("recommendSize", () => {
 
   it("raises exact-measurement confidence when several measures fit one chart row", () => {
     const result = recommendSize(profile({
-      bust: 94,
+      bust: 91,
       underbust: 84,
       waist: 76,
       hip: 102,
       back_length: 41,
       shoulder: 38,
     }), WOMEN_DIRNDL_DEFAULT);
-    expect(result.recommendedSize).toBe("40");
+    expect(result.recommendedSize).toBe("38");
     expect(result.confidence).toBe("High");
   });
 

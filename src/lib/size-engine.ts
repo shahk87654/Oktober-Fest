@@ -7,11 +7,12 @@ import type {
 } from "./size-types";
 
 export const GARMENT_WEIGHTS: Record<string, Record<string, number>> = {
-  dirndl: { bust: 0.35, underbust: 0.15, waist: 0.2, hip: 0.1, back_length: 0.1, shoulder: 0.1 },
-  lederhosen: { waist: 0.4, hip: 0.3, thigh: 0.15, rise: 0.15 },
-  blouse: { bust: 0.35, shoulder: 0.25, waist: 0.2, sleeve_length: 0.1, back_length: 0.1 },
-  shirt: { chest: 0.35, neck: 0.25, shoulder: 0.2, sleeve_length: 0.2 },
-  janker: { chest: 0.45, shoulder: 0.25, back_length: 0.15, sleeve_length: 0.15 },
+  dirndl: { bust: 0.45, waist: 0.4, shoulder: 0.15 },
+  lederhosen: { waist: 0.45, hip: 0.3, thigh: 0.25 },
+  blouse: { bust: 0.4, shoulder: 0.2, waist: 0.25, sleeve_length: 0.15 },
+  apron: { waist: 0.65, hip: 0.35 },
+  shirt: { chest: 0.55, shoulder: 0.25, sleeve_length: 0.2 },
+  janker: { chest: 0.55, shoulder: 0.25, sleeve_length: 0.2 },
 };
 
 export function calculateBodyShape(measurements: Record<string, number>) {
