@@ -2236,16 +2236,16 @@ img {
    PRODUCT DETAIL PAGE (PDP)
    ========================================================================= */
 .atelier-product-page {
-  width: min(100% - 48px, 1440px);
+  width: min(100% - 48px, 1320px);
   margin: 0 auto;
-  padding: 32px 0 80px;
+  padding: 28px 0 88px;
 }
 
 .atelier-product-breadcrumb {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
   color: var(--muted);
   font-size: 13px;
   font-weight: 500;
@@ -2253,8 +2253,8 @@ img {
 
 .atelier-product-hero {
   display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
-  gap: clamp(36px, 5vw, 72px);
+  grid-template-columns: minmax(0, 1.28fr) minmax(380px, 0.72fr);
+  gap: clamp(28px, 4vw, 56px);
   align-items: start;
 }
 
@@ -2268,12 +2268,12 @@ img {
 
 .atelier-product-stage {
   position: relative;
-  aspect-ratio: 1;
-  border-radius: var(--radius-lg);
+  aspect-ratio: 1.08;
+  border-radius: 18px;
   overflow: hidden;
-  background: #ffffff;
+  background: linear-gradient(145deg, #fbfaf7 0%, #f1ede3 100%);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow-card);
+  box-shadow: 0 18px 50px -28px rgba(36, 35, 31, 0.28);
 }
 
 .atelier-stage-edition {
@@ -2297,7 +2297,7 @@ img {
   width: 100%;
   height: 100%;
   border: 0;
-  padding: 24px;
+  padding: 18px;
   background: transparent;
   cursor: zoom-in;
 }
@@ -2361,16 +2361,16 @@ img {
 
 .atelier-product-thumbnails button {
   position: relative;
-  width: 80px;
-  height: 96px;
-  flex: 0 0 80px;
-  border-radius: var(--radius-sm);
+  width: 72px;
+  height: 84px;
+  flex: 0 0 72px;
+  border-radius: 10px;
   overflow: hidden;
-  border: 2px solid transparent;
-  background: #ffffff;
+  border: 1px solid var(--line);
+  background: #f8f6f1;
   padding: 0;
   cursor: pointer;
-  opacity: 0.7;
+  opacity: 0.68;
   transition: all 0.2s ease;
 }
 
@@ -2393,7 +2393,11 @@ img {
 .atelier-product-details {
   display: flex;
   flex-direction: column;
-  padding: 8px 0;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 16px 44px -32px rgba(36, 35, 31, 0.28);
 }
 
 .atelier-product-kicker {
@@ -2413,9 +2417,10 @@ img {
 .atelier-product-heading h1 {
   margin: 0;
   font-family: var(--serif);
-  font-size: clamp(32px, 3.6vw, 48px);
+  font-size: clamp(34px, 3.2vw, 46px);
   font-weight: 600;
-  line-height: 1.15;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
   color: var(--ink);
 }
 
@@ -2438,7 +2443,7 @@ img {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 18px 0;
+  padding: 16px 0;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
@@ -2478,10 +2483,10 @@ img {
 }
 
 .atelier-product-description {
-  margin: 20px 0;
+  margin: 18px 0;
   color: var(--ink-secondary);
-  font-size: 15px;
-  line-height: 1.7;
+  font-size: 14px;
+  line-height: 1.65;
 }
 
 .atelier-product-description button {
@@ -2508,7 +2513,7 @@ img {
 
 .atelier-option-group {
   border: 0;
-  padding: 16px 0;
+  padding: 14px 0;
   margin: 0;
   border-top: 1px solid var(--line);
 }
@@ -2553,7 +2558,7 @@ img {
   min-width: 52px;
   min-height: 44px;
   padding: 0 16px;
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
   border: 1px solid var(--line-strong);
   background: #ffffff;
   color: var(--ink);
@@ -2582,19 +2587,19 @@ img {
 /* Purchase Actions */
 .atelier-product-purchase {
   display: grid;
-  grid-template-columns: 120px 1fr;
-  gap: 14px;
-  margin-top: 24px;
+  grid-template-columns: 108px 1fr;
+  gap: 10px;
+  margin-top: 18px;
 }
 
 .atelier-quantity {
   display: flex;
-  height: 52px;
+  height: 54px;
   align-items: center;
   justify-content: space-between;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-full);
-  background: var(--bg-subtle);
+  border-radius: 12px;
+  background: #faf9f6;
   padding: 0 6px;
 }
 
@@ -2615,12 +2620,12 @@ img {
 
 .atelier-add-button {
   display: flex;
-  min-height: 52px;
+  min-height: 54px;
   align-items: center;
   justify-content: center;
   gap: 12px;
   border: 0;
-  border-radius: var(--radius-full);
+  border-radius: 12px;
   background: var(--brand-emerald);
   color: #ffffff;
   font-size: 13px;
@@ -2661,6 +2666,56 @@ img {
 
 .atelier-live-status.is-available i {
   background: var(--brand-accent);
+}
+
+.atelier-product-services {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 18px 0 4px;
+}
+
+.atelier-product-services > div {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 8px;
+  background: #faf9f6;
+}
+
+.atelier-service-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  place-items: center;
+  border-radius: 9px;
+  background: #edf3ef;
+  color: var(--brand-emerald);
+}
+
+.atelier-product-services > div > span:last-child {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.atelier-product-services strong {
+  font-size: 11px;
+  color: var(--ink);
+}
+
+.atelier-product-services small {
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .atelier-payments {
@@ -4410,7 +4465,12 @@ img {
   }
   .atelier-product-details {
     width: 100%;
-    padding: 0;
+    padding: 20px 16px;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
   }
   .atelier-product-kicker {
     flex-wrap: wrap;
@@ -4499,6 +4559,17 @@ img {
   .atelier-live-status i {
     flex: 0 0 6px;
     margin-top: 6px;
+  }
+  .atelier-product-services {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .atelier-product-services > div {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 9px 7px;
+  }
+  .atelier-product-services small {
+    display: none;
   }
   .atelier-payments ul {
     gap: 6px;
@@ -4716,9 +4787,9 @@ img {
   gap: 9px;
   margin-top: 12px;
   border: 1px solid rgba(24, 60, 48, 0.35);
-  border-radius: 2px;
+  border-radius: 10px;
   padding: 0 16px;
-  background: transparent;
+  background: #faf9f6;
   color: #183c30;
   font-size: 12px;
   font-weight: 700;

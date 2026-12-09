@@ -556,18 +556,18 @@ export function ProductDetails({
             </p>
 
             {/* Value Props Strip */}
-            <div className="grid grid-cols-3 gap-3 my-5 p-3.5 rounded-xl bg-slate-50 border border-slate-200/60 text-center">
-              <div className="flex flex-col items-center gap-1">
-                <Truck size={18} className="text-emerald-700" />
-                <span className="text-[11px] font-bold text-slate-800">2-3 Day Courier</span>
+            <div className="atelier-product-services">
+              <div>
+                <span className="atelier-service-icon"><Truck size={18} /></span>
+                <span><strong>Fast delivery</strong><small>2-3 day courier</small></span>
               </div>
-              <div className="flex flex-col items-center gap-1 border-x border-slate-200">
-                <ShieldCheck size={18} className="text-emerald-700" />
-                <span className="text-[11px] font-bold text-slate-800">100% Authentic</span>
+              <div>
+                <span className="atelier-service-icon"><ShieldCheck size={18} /></span>
+                <span><strong>Authentic</strong><small>Atelier verified</small></span>
               </div>
-              <div className="flex flex-col items-center gap-1">
-                <RotateCcw size={18} className="text-emerald-700" />
-                <span className="text-[11px] font-bold text-slate-800">30-Day Returns</span>
+              <div>
+                <span className="atelier-service-icon"><RotateCcw size={18} /></span>
+                <span><strong>Easy returns</strong><small>Within 30 days</small></span>
               </div>
             </div>
 
